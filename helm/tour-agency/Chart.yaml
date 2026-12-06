@@ -1,0 +1,9 @@
+apiVersion: v2
+
+name: tour-agency
+description: Helm chart for deploying the Tour Agency application
+
+type: application
+
+version: 0.1.0
+appVersion: "1.0.0"

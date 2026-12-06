@@ -1,0 +1,93 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Docker image tag to deploy"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-tour-agency
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, minikube-deploy]
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Validate image tag
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        shell: bash
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^[a-f0-9]{7}$ ]]; then
+            echo "Invalid image tag: expected 7 hex characters"
+            exit 1
+          fi
+
+      - name: Validate Helm chart
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          IMAGE_REPOSITORY: ghcr.io/${{ github.repository }}
+        shell: bash
+        run: |
+          IMAGE_REPOSITORY="${IMAGE_REPOSITORY,,}"
+          helm lint ./helm/tour-agency \
+            --set-string image.repository="$IMAGE_REPOSITORY" \
+            --set-string image.tag="$IMAGE_TAG"
+          helm template tour-agency ./helm/tour-agency \
+            --namespace tour-agency \
+            --set-string image.repository="$IMAGE_REPOSITORY" \
+            --set-string image.tag="$IMAGE_TAG" > /dev/null
+
+      # These names must match database and persistence settings in values.yaml.
+      - name: Check deployment prerequisites
+        shell: bash
+        run: |
+          kubectl config current-context
+          kubectl get nodes
+          kubectl get namespace tour-agency
+          kubectl get storageclass standard
+          SECRET_KEY_PRESENT="$(kubectl -n tour-agency get secret tour-agency-db \
+            -o 'go-template={{if index .data "POSTGRES_PASSWORD"}}present{{end}}')"
+          if [[ "$SECRET_KEY_PRESENT" != "present" ]]; then
+            echo "Secret tour-agency-db must contain a non-empty POSTGRES_PASSWORD key"
+            exit 1
+          fi
+
+      - name: Deploy application with Helm
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          IMAGE_REPOSITORY: ghcr.io/${{ github.repository }}
+        shell: bash
+        run: |
+          IMAGE_REPOSITORY="${IMAGE_REPOSITORY,,}"
+
+          helm upgrade --install tour-agency ./helm/tour-agency \
+            --namespace tour-agency \
+            --create-namespace \
+            --set-string image.repository="$IMAGE_REPOSITORY" \
+            --set-string image.tag="$IMAGE_TAG" \
+            --wait \
+            --timeout 5m
+
+      - name: Check deployment status
+        shell: bash
+        run: |
+          helm status tour-agency --namespace tour-agency
+
+      - name: Show deployment diagnostics
+        if: always()
+        shell: bash
+        run: |
+          kubectl -n tour-agency get deployment,statefulset,pods,svc,pvc
+          kubectl -n tour-agency get events --sort-by=.metadata.creationTimestamp

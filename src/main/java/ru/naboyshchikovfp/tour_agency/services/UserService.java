@@ -40,7 +40,6 @@ public class UserService {
         String email = dto.getEmail().trim().toLowerCase(Locale.ROOT);
         String phone;
 
-
         // Отклоняем регистрацию, если пароль и его подтверждение не совпадают.
         if (!dto.getPassword().equals(dto.getConfirmPassword())) {
             throw new ValidationException("confirmPassword", "Пароли не совпадают");
@@ -49,7 +48,6 @@ public class UserService {
         if (userRepository.existsByEmail(email)) {
             throw new ValidationException("email", "Пользователь с таким email уже зарегистрирован");
         }
-
 
         // Если телефон не заполнен, сохраняем null; иначе убираем пробелы по краям.
         if (dto.getPhone() == null || dto.getPhone().isBlank()) {

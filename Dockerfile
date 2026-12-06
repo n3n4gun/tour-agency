@@ -9,7 +9,7 @@ COPY src ./src
 RUN mvn -B -ntp -DskipTests package \
     && cp target/tour-agency-*.jar application.jar \
     && java -Djarmode=tools -jar application.jar \
-    && extract --layers --destination extracted
+        extract --layers --destination extracted
 
 FROM eclipse-temurin:25-jre-jammy
 WORKDIR /tour-agency
