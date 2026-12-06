@@ -78,7 +78,7 @@ jobs:
             --set-string image.repository="$IMAGE_REPOSITORY" \
             --set-string image.tag="$IMAGE_TAG" \
             --wait \
-            --timeout 5m
+            --timeout 10m
 
       - name: Check deployment status
         shell: bash

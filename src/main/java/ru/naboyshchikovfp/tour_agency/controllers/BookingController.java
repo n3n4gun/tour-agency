@@ -46,7 +46,13 @@ public class BookingController {
 
         }
 
-        bookingService.create(tourId, dto);
+        try {
+            bookingService.create(tourId, dto);
+        } catch (ValidationException exception) {
+            bindingResult.rejectValue(exception.getField(), "booking.invalid", exception.getMessage());
+            model.addAttribute("tour", tourService.getDetails(tourId));
+            return "booking-form";
+        }
 
         return "redirect:/bookings?created";
     }

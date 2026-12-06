@@ -111,6 +111,89 @@ class ServicesPostgresIT {
                 .build();
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = BookingStatus.class,
+            names = {"NEW", "CONFIRMED", "PAID"})
+    void duplicateActiveBookingIsRejectedAndDifferentDateRemainsAvailable(BookingStatus status) {
+        var dto = bookingDto();
+        storedBooking(client, status, dto.getDepartureDate());
+        assertThatThrownBy(() -> bookingService.create(tour.getId(), dto))
+                .isInstanceOf(ValidationException.class);
+        assertThat(bookings.count()).isEqualTo(1);
+        dto.setDepartureDate(dto.getDepartureDate().plusDays(1));
+        bookingService.create(tour.getId(), dto);
+        assertThat(bookings.count()).isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = BookingStatus.class,
+            names = {"CANCELLED", "COMPLETED"})
+    void inactiveBookingDoesNotPreventNewBooking(BookingStatus status) {
+        var dto = bookingDto();
+        storedBooking(client, status, dto.getDepartureDate());
+        bookingService.create(tour.getId(), dto);
+        assertThat(bookings.count()).isEqualTo(2);
+    }
+
+    @Test
+    void anotherClientCanBookTheSameTourAndDate() {
+        var dto = bookingDto();
+        storedBooking(otherClient, BookingStatus.NEW, dto.getDepartureDate());
+        bookingService.create(tour.getId(), dto);
+        assertThat(bookings.count()).isEqualTo(2);
+    }
+
+    @Test
+    void duplicateSubmissionShowsFieldErrorAndKeepsSingleBooking() throws Exception {
+        var dto = bookingDto();
+        storedBooking(client, BookingStatus.NEW, dto.getDepartureDate());
+        web().perform(post("/bookings/new/{id}", tour.getId())
+                        .with(user(client.getEmail()).roles("USER")).with(csrf())
+                        .param("departureDate", dto.getDepartureDate().toString())
+                        .param("adultsCount", "2").param("childrenCount", "1"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("booking-form"))
+                .andExpect(model().attributeHasFieldErrors("bookingDto", "departureDate"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "У вас уже есть активное бронирование")));
+        assertThat(bookings.count()).isEqualTo(1);
+    }
+
+    @Test
+    void simultaneousSubmissionsCreateOnlyOneBooking() throws Exception {
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var ready = new java.util.concurrent.CountDownLatch(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.Callable<Boolean> submit = () -> {
+            authenticate(client.getEmail(), "USER");
+            try {
+                ready.countDown();
+                if (!start.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Concurrent test did not start");
+                }
+                bookingService.create(tour.getId(), bookingDto());
+                return true;
+            } catch (ValidationException expected) {
+                return false;
+            } finally {
+                SecurityContextHolder.clearContext();
+            }
+        };
+        try {
+            var first = executor.submit(submit);
+            var second = executor.submit(submit);
+            assertThat(ready.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            boolean a = first.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            boolean b = second.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(a ^ b).isTrue();
+            assertThat(bookings.count()).isEqualTo(1);
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
+    }
+
     @Test
     void managerCanViewConfirmAndCompleteClientBookingsThroughOwnController() throws Exception {
         var pending = storedBooking(client, BookingStatus.NEW, LocalDate.now().plusDays(10));

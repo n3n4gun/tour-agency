@@ -40,8 +40,20 @@ public class BookingService {
     @PreAuthorize("hasRole('USER')")
     @Transactional 
     public Long create(@NotNull Long tourId, @NotNull @Valid BookingDto dto) {
-        UserModel user = getCurrentUser();
+        // Блокировка строки пользователя не позволяет двум запросам одновременно
+        // пройти проверку отсутствия бронирования. Схема БД не изменяется.
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        UserModel user = userRepository.findByEmailForUpdate(email)
+                .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
         TourModel tour = tourRepository.findById(tourId).orElseThrow(() -> new NotFoundException("Тур не найден"));
+
+        if (bookingRepository.existsByUserAndTourIdAndDepartureDateAndStatusIn(
+                user, tourId, dto.getDepartureDate(),
+                List.of(BookingStatus.NEW, BookingStatus.CONFIRMED, BookingStatus.PAID))) {
+            throw new ValidationException("departureDate",
+                    "У вас уже есть активное бронирование этого тура на выбранную дату");
+        }
+
         BookingModel booking = new BookingModel(
             user,
             tour,

@@ -35,7 +35,7 @@ class BookingServiceTest {
     @Test
     void creationCalculatesPriceAndUsesCurrentUser() {
         UserModel user = user();
-        when(users.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(users.findByEmailForUpdate(user.getEmail())).thenReturn(Optional.of(user));
         when(tours.findById(1L)).thenReturn(Optional.of(tour()));
         when(bookings.save(any())).thenAnswer(call -> call.getArgument(0));
         service.create(1L, bookingDto());
@@ -44,6 +44,20 @@ class BookingServiceTest {
         assertThat(captor.getValue().getUser()).isSameAs(user);
         assertThat(captor.getValue().getTotalPrice()).isEqualByComparingTo("24000.00");
         assertThat(captor.getValue().getStatus()).isEqualTo(BookingStatus.NEW);
+    }
+
+    @Test
+    void duplicateActiveBookingIsRejectedBeforeSave() {
+        UserModel user = user();
+        var dto = bookingDto();
+        when(users.findByEmailForUpdate(user.getEmail())).thenReturn(Optional.of(user));
+        when(tours.findById(1L)).thenReturn(Optional.of(tour()));
+        when(bookings.existsByUserAndTourIdAndDepartureDateAndStatusIn(
+                eq(user), eq(1L), eq(dto.getDepartureDate()), anyCollection())).thenReturn(true);
+        assertThatThrownBy(() -> service.create(1L, dto))
+                .isInstanceOfSatisfying(ValidationException.class,
+                        error -> assertThat(error.getField()).isEqualTo("departureDate"));
+        verify(bookings, never()).save(any());
     }
 
     @Test
