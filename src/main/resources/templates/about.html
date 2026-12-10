@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Об авторе — Туристическое агентство</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <nav class="site-nav" aria-label="Основная навигация">
+        <a th:href="@{/}">На главную</a>
+        <a th:href="@{/tours}">Каталог туров</a>
+        <a sec:authorize="isAuthenticated()" th:href="@{/profile}">Мой профиль</a>
+        <a sec:authorize="isAnonymous()" th:href="@{/login}">Вход</a>
+    </nav>
+
+    <main class="details-main">
+        <p class="eyebrow">Курсовая работа</p>
+        <h1>Об авторе</h1>
+        <p>Разработка информационной системы туристического агентства
+            по дисциплине «Современные технологии программирования».</p>
+
+        <section aria-labelledby="author-heading">
+            <h2 id="author-heading">Сведения об авторе</h2>
+            <dl>
+                <dt>Фамилия, имя, отчество</dt>
+                <dd>Набойщиков Фёдор Павлович</dd>
+                <dt>Учебное заведение</dt>
+                <dd>Финансовый Университет при Правительстве Российской Федерации</dd>
+                <dt>Учебная группа</dt>
+                <dd>ТРПО24-4</dd>
+                <dt>Контактные данные</dt>
+                <dd>235893@edu.fa.ru</dd>
+                <dt>Начало работы над проектом</dt>
+                <dd>01.10.2026</dd>
+                <dt>Завершение работы над проектом</dt>
+                <dd>11.12.2026</dd>
+            </dl>
+        </section>
+
+        <section class="tour-card" aria-labelledby="experience-heading">
+            <h2 id="experience-heading">Опыт работы с технологиями</h2>
+            <p>В ходе разработки проекта применены Java и Spring Boot для реализации
+                серверной части, Spring MVC и Thymeleaf для обработки запросов
+                и формирования веб-страниц, Spring Security для аутентификации
+                и разграничения доступа пользователей.</p>
+            <p>Работа с PostgreSQL организована через Spring Data JPA и Hibernate.
+                Для автоматизированного тестирования использованы JUnit, Mockito
+                и Testcontainers. Подготовлены Docker-образ, Helm chart
+                и workflow GitHub Actions для сборки и развёртывания в Minikube.</p>
+        </section>
+    </main>
+</body>
+</html>

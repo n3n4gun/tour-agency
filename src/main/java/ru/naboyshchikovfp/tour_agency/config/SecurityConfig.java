@@ -31,7 +31,7 @@ public class SecurityConfig {
                 "/css/**", "/js/**", "/images/**"
             ).permitAll()
             .requestMatchers(
-                HttpMethod.GET, "/tours", "/tours/**"
+                HttpMethod.GET, "/tours", "/tours/**", "/about"
             ).permitAll()
             .requestMatchers("/management/**").hasAnyRole("ADMIN", "MANAGER")
             .requestMatchers("/admin/**").hasRole("ADMIN")
